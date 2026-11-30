@@ -1,10 +1,16 @@
+import { useRef, useState } from "react";
+
 import ScoreViewer from "./ScoreViewer";
 import LoadingSpinner from "./LoadingSpinner";
-import { projectExportUrl } from "../services/scoreApi";
+import {
+    projectExportUrl,
+    renderProjectPart,
+} from "../services/scoreApi";
 
 export default function ProjectDetail({
     project,
     score,
+    parts,
     analysis,
     analysisError,
     isDeletingProject,
@@ -17,6 +23,43 @@ export default function ProjectDetail({
     onTranspose,
     onUndo,
 }) {
+    const [selectedPart, setSelectedPart] = useState("full");
+    const [partScore, setPartScore] = useState(null);
+    const [isLoadingPart, setIsLoadingPart] = useState(false);
+    const [partError, setPartError] = useState("");
+    const partRequestId = useRef(0);
+
+    async function handlePartChange(event) {
+        const value = event.target.value;
+        const requestId = ++partRequestId.current;
+        setSelectedPart(value);
+        setPartScore(null);
+        setPartError("");
+
+        if (value === "full") {
+            setIsLoadingPart(false);
+            return;
+        }
+
+        setIsLoadingPart(true);
+        try {
+            const result = await renderProjectPart(project.id, value);
+            if (requestId === partRequestId.current) {
+                setPartScore(result.score);
+            }
+        } catch (requestError) {
+            if (requestId === partRequestId.current) {
+                setPartError(requestError.message);
+            }
+        } finally {
+            if (requestId === partRequestId.current) {
+                setIsLoadingPart(false);
+            }
+        }
+    }
+
+    const displayedScore = partScore || score;
+
     return (
         <section className="detail-page">
             <div className="detail-heading">
@@ -63,11 +106,39 @@ export default function ProjectDetail({
                 <p className="error-message" role="alert">{deleteError}</p>
             )}
             <section className="score-section">
+                {parts.length > 1 && (
+                    <div className="part-selector">
+                        <label htmlFor="score-part">Score view</label>
+                        <select
+                            id="score-part"
+                            value={selectedPart}
+                            onChange={handlePartChange}
+                        >
+                            <option value="full">Full score</option>
+                            {parts.map(part => (
+                                <option
+                                    key={part.index}
+                                    value={part.index}
+                                >
+                                    {part.name}
+                                </option>
+                            ))}
+                        </select>
+                        {isLoadingPart && (
+                            <span role="status">Loading part...</span>
+                        )}
+                        {partError && (
+                            <span className="part-error" role="alert">
+                                {partError}
+                            </span>
+                        )}
+                    </div>
+                )}
                 <ScoreViewer
                     key={`${project.id}-${project.current_revision}`}
-                    pages={score.pages}
-                    midiBase64={score.midi_base64}
-                    timeline={score.timeline}
+                    pages={displayedScore.pages}
+                    midiBase64={displayedScore.midi_base64}
+                    timeline={displayedScore.timeline}
                     analysis={analysis}
                     analysisError={analysisError}
                     isTransposing={isTransposing}

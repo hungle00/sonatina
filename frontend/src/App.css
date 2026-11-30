@@ -651,6 +651,38 @@ input:focus-visible {
     padding: 0;
 }
 
+.part-selector {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.part-selector label {
+    font-weight: 600;
+}
+
+.part-selector select {
+    min-width: 180px;
+    padding: 7px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+.part-selector select:focus-visible {
+    outline: 3px solid rgb(234 88 12 / 35%);
+    outline-offset: 2px;
+}
+
+.part-error {
+    color: var(--danger);
+}
+
 .score-toolbar {
     position: relative;
     display: flex;
