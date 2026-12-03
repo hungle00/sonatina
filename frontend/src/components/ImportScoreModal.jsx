@@ -78,6 +78,15 @@ export default function ImportScoreModal({
                         ? "The score will be converted to MusicXML and saved as Revision 1."
                         : "Saved as Revision 1 when imported."}
                 </p>
+                {isImporting && fileType === "omr" && (
+                    <div className="import-progress" role="status" aria-live="polite">
+                        <LoadingSpinner label="Converting PDF/image..." />
+                        <p>
+                            PDF and image conversion can take several minutes.
+                            Please keep this window open while your score is being processed.
+                        </p>
+                    </div>
+                )}
                 {error && <p className="error-message">{error}</p>}
                 <div className="modal-actions">
                     <button

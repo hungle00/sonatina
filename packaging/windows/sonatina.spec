@@ -38,6 +38,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=False,
+    icon=str(ROOT / "packaging" / "windows" / "sonatina.ico"),
 )
 coll = COLLECT(
     exe,

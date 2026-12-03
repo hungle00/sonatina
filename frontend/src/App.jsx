@@ -351,8 +351,10 @@ export default function App() {
                         )}
                     {currentProject && score && (
                         <ProjectDetail
+                            key={`${currentProject.id}-${currentProject.current_revision}`}
                             project={currentProject}
                             score={score}
+                            parts={score.parts}
                             analysis={analysis}
                             analysisError={analysisError}
                             isDeletingProject={isDeletingProject}

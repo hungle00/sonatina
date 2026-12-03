@@ -15,6 +15,7 @@ ArchitecturesInstallIn64BitMode=x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=sonatina.ico
 
 [Files]
 Source: "..\..\dist\Sonatina\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

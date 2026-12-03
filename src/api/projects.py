@@ -1,11 +1,16 @@
 import tempfile
+from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from music21 import layout, stream
 from pydantic import BaseModel, Field
 
 from api.scores import read_musicxml, safe_musicxml_filename
+from editor.parts.extract import extract_part
+from editor.parts.instrument import get_instrument_info
 from services.music_service import analyze_score, load_score
 from services.project_store import (
     ProjectHasNoUndoError,
@@ -40,6 +45,120 @@ def _analyze_musicxml(content: bytes, filename: str) -> dict:
         return analyze_score(load_score(temporary_file.name))
 
 
+def _get_part_groups(score: stream.Score) -> list[list[int]]:
+    groups_by_source: dict[str, list[int]] = {}
+    for index, part in enumerate(score.parts):
+        part_id = str(part.id or "")
+        source_id, separator, staff_number = part_id.rpartition("-Staff")
+        group_id = (
+            source_id
+            if separator and staff_number.isdigit()
+            else f"part-{index}"
+        )
+        groups_by_source.setdefault(group_id, []).append(index)
+
+    return list(groups_by_source.values())
+
+
+def _get_project_parts(content: bytes, filename: str) -> list[dict]:
+    suffix = Path(filename).suffix
+    with tempfile.NamedTemporaryFile(suffix=suffix) as temporary_file:
+        temporary_file.write(content)
+        temporary_file.flush()
+        score = load_score(temporary_file.name)
+
+    instrument_info = get_instrument_info(score)
+    part_groups = _get_part_groups(score)
+    group_names = [
+        instrument_info[indices[0]].name
+        for indices in part_groups
+    ]
+    name_counts = Counter(name.casefold() for name in group_names)
+    name_occurrences = Counter()
+    parts = []
+
+    for indices, name in zip(part_groups, group_names):
+        normalized_name = name.casefold()
+        name_occurrences[normalized_name] += 1
+        display_name = name
+        if name_counts[normalized_name] > 1:
+            display_name = f"{display_name} {name_occurrences[normalized_name]}"
+
+        parts.append({
+            "index": indices[0],
+            "part_indices": indices,
+            "part_id": instrument_info[indices[0]].part_id,
+            "name": display_name,
+        })
+
+    return parts
+
+
+def _extract_project_part(
+    content: bytes,
+    filename: str,
+    part_index: int,
+) -> bytes:
+    suffix = Path(filename).suffix
+    with tempfile.NamedTemporaryFile(suffix=suffix) as source_file:
+        source_file.write(content)
+        source_file.flush()
+        score = load_score(source_file.name)
+
+    try:
+        part_indices = next(
+            indices
+            for indices in _get_part_groups(score)
+            if part_index in indices
+        )
+        selected_parts = [
+            extract_part(score, index)
+            for index in part_indices
+        ]
+    except IndexError as error:
+        raise HTTPException(404, str(error)) from error
+    except StopIteration as error:
+        raise HTTPException(404, f"Part index {part_index} is out of range") from error
+
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        part_path = Path(temporary_directory) / "part.musicxml"
+        selected_score = stream.Score()
+        for part in selected_parts:
+            selected_score.insert(0, part)
+
+        selected_part_ids = {
+            id(score.parts[index])
+            for index in part_indices
+        }
+        source_group = next(
+            (
+                group
+                for group in score.recurse().getElementsByClass(
+                    layout.StaffGroup
+                )
+                if {
+                    id(member)
+                    for member in group.getSpannedElements()
+                } == selected_part_ids
+            ),
+            None,
+        )
+        if source_group is not None:
+            selected_score.insert(
+                0,
+                layout.StaffGroup(
+                    *selected_parts,
+                    name=source_group.name,
+                    abbreviation=source_group.abbreviation,
+                    symbol=source_group.symbol,
+                    barTogether=source_group.barTogether,
+                ),
+            )
+
+        selected_score.write("musicxml", fp=str(part_path))
+        return part_path.read_bytes()
+
+
 def _render_score_data(content: bytes, filename: str) -> dict:
     try:
         pages, midi_base64, timeline = render_musicxml(content)
@@ -62,6 +181,7 @@ def _render_score_data(content: bytes, filename: str) -> dict:
             "pages": pages,
             "midi_base64": midi_base64,
             "timeline": timeline,
+            "parts": _get_project_parts(content, filename),
         },
         "analysis": analysis,
         "analysis_error": analysis_error,
@@ -124,6 +244,7 @@ def _create_project_from_musicxml(content: bytes, filename: str) -> dict:
         analysis = None
         analysis_error = "Failed to analyze score"
 
+    parts = _get_project_parts(content, filename)
     title = Path(filename).stem.strip() or "Untitled score"
     project = project_store.create_project(title, filename, content)
     return {
@@ -134,10 +255,39 @@ def _create_project_from_musicxml(content: bytes, filename: str) -> dict:
             "pages": pages,
             "midi_base64": midi_base64,
             "timeline": timeline,
+            "parts": parts,
         },
         "analysis": analysis,
         "analysis_error": analysis_error,
     }
+
+
+@router.get("/projects/{project_id}/parts/{part_index}/render")
+def render_project_part(project_id: str, part_index: int):
+    project = project_store.get_project(project_id)
+    if project is None:
+        raise HTTPException(404, "Project not found")
+
+    try:
+        content = project_store.read_musicxml(project_id)
+    except (OSError, ValueError) as error:
+        raise HTTPException(500, "Could not read project MusicXML") from error
+
+    if content is None:
+        raise HTTPException(404, "Project not found")
+
+    try:
+        part_content = _extract_project_part(
+            content,
+            project["source_filename"],
+            part_index,
+        )
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(400, "Could not extract score part") from error
+
+    return _render_score_data(part_content, project["source_filename"])
 
 
 @router.get("/projects/{project_id}")

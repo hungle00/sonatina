@@ -63,6 +63,12 @@ export function getProject(projectId) {
     return requestJson(`/api/projects/${encodeURIComponent(projectId)}`);
 }
 
+export function renderProjectPart(projectId, partIndex) {
+    return requestJson(
+        `/api/projects/${encodeURIComponent(projectId)}/parts/${partIndex}/render`
+    );
+}
+
 export function transposeProject(projectId, targetKey, expectedRevision) {
     return requestJson(
         `/api/projects/${encodeURIComponent(projectId)}/transpose`,
