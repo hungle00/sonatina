@@ -1,19 +1,19 @@
 :root {
-  --text: #786657;
-  --text-h: #291d14;
-  --bg: #f8f6f2;
-  --border: #e6dccb;
-  --code-bg: #f5f2ed;
-  --accent: #ea580c;
-  --accent-bg: #ffedd5;
-  --accent-border: #fdba74;
-  --social-bg: #f5f2ed;
+  --text: #716c83;
+  --text-h: #211d35;
+  --bg: #f6f5fb;
+  --border: #e4e0f0;
+  --code-bg: #f0eef9;
+  --accent: #5948d6;
+  --accent-bg: #eeebff;
+  --accent-border: #c7bfff;
+  --social-bg: #f0eef9;
   --shadow:
-    rgba(124, 45, 18, 0.08) 0 6px 16px -4px,
-    rgba(67, 20, 7, 0.05) 0 1px 2px;
+    rgba(43, 32, 91, 0.08) 0 6px 16px -4px,
+    rgba(43, 32, 91, 0.05) 0 1px 2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: Inter, 'Avenir Next', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);

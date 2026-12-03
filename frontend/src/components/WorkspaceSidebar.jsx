@@ -9,7 +9,7 @@ export default function WorkspaceSidebar({
     return (
         <aside className="sidebar">
             <button className="brand" onClick={onShowProjects}>
-                <span className="brand-icon">♪</span>
+                <img className="brand-icon" src="/sonatina.png" alt="" aria-hidden="true" />
                 <span>Sonatina</span>
             </button>
             <button className="btn-primary sidebar-import" onClick={onImport}>

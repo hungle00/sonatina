@@ -25,6 +25,7 @@ export default function ProjectLibrary({
         <>
             <div className="section-header">
                 <div>
+                    <p className="section-eyebrow">Your music studio</p>
                     <h1>Projects</h1>
                     <p className="section-description">
                         Your music scores, all in one place.
