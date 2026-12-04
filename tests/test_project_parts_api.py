@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -178,6 +179,32 @@ class ProjectPartsApiTests(unittest.TestCase):
         self.assertEqual(
             result["score"]["pages"],
             ["<svg/>"],
+        )
+
+    def test_open_project_reloads_saved_musicxml(self):
+        with patch.object(
+            projects_api,
+            "render_musicxml",
+            return_value=(["<svg/>"], "midi", []),
+        ):
+            result = asyncio.run(
+                projects_api.get_project(self.project["id"])
+            )
+
+        self.assertEqual(result["project"]["id"], self.project["id"])
+        self.assertEqual(
+            result["score"]["parts"],
+            [{
+                "index": 0,
+                "part_indices": [0],
+                "part_id": "Piano",
+                "name": "Piano",
+            }, {
+                "index": 1,
+                "part_indices": [1],
+                "part_id": "Violin",
+                "name": "Violin",
+            }],
         )
 
     def test_rendering_missing_part_returns_not_found(self):

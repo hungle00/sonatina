@@ -11,7 +11,11 @@ from pydantic import BaseModel, Field
 from api.scores import read_musicxml, safe_musicxml_filename
 from editor.parts.extract import extract_part
 from editor.parts.instrument import get_instrument_info
-from services.music_service import analyze_score, load_score
+from services.music_service import (
+    analyze_score,
+    load_score,
+    temporary_musicxml_path,
+)
 from services.project_store import (
     ProjectHasNoUndoError,
     ProjectRevisionConflictError,
@@ -39,10 +43,9 @@ class UndoRequest(BaseModel):
 
 def _analyze_musicxml(content: bytes, filename: str) -> dict:
     suffix = Path(filename).suffix
-    with tempfile.NamedTemporaryFile(suffix=suffix) as temporary_file:
-        temporary_file.write(content)
-        temporary_file.flush()
-        return analyze_score(load_score(temporary_file.name))
+    with temporary_musicxml_path(suffix) as temporary_path:
+        temporary_path.write_bytes(content)
+        return analyze_score(load_score(str(temporary_path)))
 
 
 def _get_part_groups(score: stream.Score) -> list[list[int]]:
@@ -62,10 +65,9 @@ def _get_part_groups(score: stream.Score) -> list[list[int]]:
 
 def _get_project_parts(content: bytes, filename: str) -> list[dict]:
     suffix = Path(filename).suffix
-    with tempfile.NamedTemporaryFile(suffix=suffix) as temporary_file:
-        temporary_file.write(content)
-        temporary_file.flush()
-        score = load_score(temporary_file.name)
+    with temporary_musicxml_path(suffix) as temporary_path:
+        temporary_path.write_bytes(content)
+        score = load_score(str(temporary_path))
 
     instrument_info = get_instrument_info(score)
     part_groups = _get_part_groups(score)
@@ -100,10 +102,9 @@ def _extract_project_part(
     part_index: int,
 ) -> bytes:
     suffix = Path(filename).suffix
-    with tempfile.NamedTemporaryFile(suffix=suffix) as source_file:
-        source_file.write(content)
-        source_file.flush()
-        score = load_score(source_file.name)
+    with temporary_musicxml_path(suffix) as source_path:
+        source_path.write_bytes(content)
+        score = load_score(str(source_path))
 
     try:
         part_indices = next(

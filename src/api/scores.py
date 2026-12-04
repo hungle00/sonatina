@@ -1,4 +1,3 @@
-import tempfile
 import zlib
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -10,6 +9,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from services.music_service import (
     load_score,
     analyze_score,
+    temporary_musicxml_path,
 )
 from services.score_renderer import render_musicxml
 
@@ -142,11 +142,9 @@ async def analyze_uploaded_score(file: UploadFile = File(...)):
     extension = Path(safe_musicxml_filename(file.filename)).suffix.lower()
 
     try:
-        with tempfile.NamedTemporaryFile(suffix=extension) as temp:
-            temp.write(content)
-            temp.flush()
-
-            score = load_score(temp.name)
+        with temporary_musicxml_path(extension) as temporary_path:
+            temporary_path.write_bytes(content)
+            score = load_score(str(temporary_path))
             result = analyze_score(score)
 
         return {
